@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RajXShare — View Content</title>
+<meta name="theme-color" content="#2563EB">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+
+<style>
+body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; background: var(--bg-2); }
+
+.view-shell { width: 100%; max-width: 480px; }
+
+.view-topbar { text-align: center; margin-bottom: 24px; }
+.view-brand { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; }
+.view-brand-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--primary), var(--accent)); border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+
+.view-card { background: #fff; border-radius: var(--radius); box-shadow: var(--shadow-lg); overflow: hidden; }
+.view-card-header { background: linear-gradient(135deg, var(--primary), var(--accent)); padding: 24px; text-align: center; color: #fff; }
+.view-card-header .vc-icon { font-size: 42px; margin-bottom: 10px; }
+.view-card-header h2 { font-size: 20px; font-weight: 800; margin-bottom: 4px; }
+.view-card-header p { font-size: 13px; opacity: .85; }
+.view-card-body { padding: 24px; }
+
+.content-display {
+  background: var(--bg-2); border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm); padding: 16px;
+  font-size: 15px; line-height: 1.7; word-break: break-all;
+  white-space: pre-wrap; color: var(--text); font-weight: 500;
+  max-height: 360px; overflow-y: auto; margin-bottom: 16px;
+}
+.content-display a { color: var(--primary); font-weight: 700; }
+
+.view-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.view-meta-item { display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; color: var(--text-2); }
+
+.file-download-card { background: var(--bg-2); border: 1.5px solid var(--border); border-radius: var(--radius-sm); padding: 16px; display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.fdc-icon { font-size: 40px; flex-shrink: 0; }
+.fdc-info { flex: 1; min-width: 0; }
+.fdc-name { font-size: 14px; font-weight: 800; word-break: break-all; margin-bottom: 4px; }
+.fdc-meta { font-size: 12px; color: var(--text-3); font-weight: 500; }
+
+.error-state { text-align: center; padding: 40px 20px; }
+.error-state .err-icon { font-size: 60px; margin-bottom: 16px; }
+.error-state h3 { font-size: 20px; font-weight: 800; margin-bottom: 8px; }
+.error-state p { font-size: 14px; color: var(--text-2); }
+
+.spinner {
+  width: 40px; height: 40px; margin: 0 auto 16px;
+  border: 3px solid var(--border); border-top-color: var(--primary);
+  border-radius: 50%; animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="view-shell">
+  <!-- Brand -->
+  <div class="view-topbar">
+    <a href="index.html" class="view-brand">
+      <div class="view-brand-icon">
+        <svg viewBox="0 0 44 44" fill="none" width="18" height="18">
+          <path d="M8 22 C8 14 14 8 22 8 C30 8 36 14 36 22" stroke="white" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M36 22 C36 30 30 36 22 36 C14 36 8 30 8 22" stroke="white" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="4 3"/>
+          <circle cx="22" cy="22" r="4" fill="white"/>
+        </svg>
+      </div>
+      <span style="font-weight:800;font-size:16px">Raj<span style="color:var(--primary)">X</span>Share</span>
+    </a>
+  </div>
+
+  <!-- Loading state -->
+  <div id="state-loading" class="view-card">
+    <div class="view-card-body" style="text-align:center;padding:40px">
+      <div class="spinner"></div>
+      <div style="font-weight:700;color:var(--text-2)">Loading content...</div>
+    </div>
+  </div>
+
+  <!-- Password gate -->
+  <div id="state-password" class="view-card" style="display:none">
+    <div class="view-card-header">
+      <div class="vc-icon">🔐</div>
+      <h2>Password Required</h2>
+      <p>This content is protected</p>
+    </div>
+    <div class="view-card-body">
+      <div class="form-group">
+        <label class="form-label">Enter Password</label>
+        <div class="input-group">
+          <input type="password" class="form-input" id="pass-input" placeholder="Enter password...">
+          <button class="input-group-btn" onclick="togglePassView()">👁️</button>
+        </div>
+      </div>
+      <div id="pass-error" style="color:var(--danger);font-size:13px;font-weight:600;margin-bottom:12px;display:none">❌ Wrong password, try again</div>
+      <button class="btn btn-primary btn-full" id="unlock-btn" onclick="unlockContent()">🔓 Unlock</button>
+    </div>
+  </div>
+
+  <!-- Link content -->
+  <div id="state-link" class="view-card" style="display:none">
+    <div class="view-card-header">
+      <div class="vc-icon">🔗</div>
+      <h2>Private Content</h2>
+      <p>Shared securely via RajXShare</p>
+    </div>
+    <div class="view-card-body">
+      <div class="view-meta">
+        <div class="view-meta-item">👁️ <span id="link-views">0</span> views</div>
+        <div class="view-meta-item">📅 <span id="link-date"></span></div>
+        <div class="view-meta-item" id="link-expiry-wrap">⏰ <span id="link-expiry"></span></div>
+      </div>
+      <div class="content-display" id="link-content-display"></div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-primary btn-sm" onclick="copyContent()">📋 Copy Content</button>
+        <button class="btn btn-secondary btn-sm" onclick="window.open('index.html')">➕ Create Your Own</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- File content -->
+  <div id="state-file" class="view-card" style="display:none">
+    <div class="view-card-header">
+      <div class="vc-icon" id="file-view-icon">📁</div>
+      <h2>File Shared</h2>
+      <p>Ready to download</p>
+    </div>
+    <div class="view-card-body">
+      <div class="file-download-card">
+        <div class="fdc-icon" id="file-icon-big">📁</div>
+        <div class="fdc-info">
+          <div class="fdc-name" id="file-name-display"></div>
+          <div class="fdc-meta">
+            <div><span id="file-size-display"></span></div>
+            <div>⬇️ <span id="file-dl-count">0</span> downloads</div>
+            <div>⏰ Expires: <span id="file-expiry"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Download button — hidden in PWA mode -->
+      <div class="download-btn-wrap" id="download-btn-wrap">
+        <a class="btn btn-primary btn-full" id="download-link" href="#" download>
+          ⬇️ Download File
+        </a>
+      </div>
+
+      <div style="margin-top:12px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm flex-1" onclick="copyFileLink()">📋 Copy Link</button>
+        <button class="btn btn-success btn-sm flex-1" onclick="waFileLink()">💬 WhatsApp</button>
+      </div>
+
+      <!-- PWA notice -->
+      <div id="pwa-dl-notice" class="pwa-hidden" style="margin-top:14px;background:var(--bg-2);border-radius:var(--radius-sm);padding:12px;font-size:13px;color:var(--text-2);text-align:center">
+        📲 Open in browser to download this file
+      </div>
+    </div>
+  </div>
+
+  <!-- Error state -->
+  <div id="state-error" class="view-card" style="display:none">
+    <div class="view-card-body">
+      <div class="error-state">
+        <div class="err-icon" id="error-icon">❌</div>
+        <h3 id="error-title">Content Not Found</h3>
+        <p id="error-msg">This link may have expired or been deleted.</p>
+        <a href="index.html" class="btn btn-primary" style="margin-top:20px">🏠 Go to RajXShare</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="toast-container"></div>
+
+<script type="module">
+import {
+  db, auth, onAuthStateChanged,
+  doc, getDoc, updateDoc, increment, serverTimestamp
+} from './firebase.js';
+
+const params = new URLSearchParams(window.location.search);
+const type = params.get('type');
+const id   = params.get('id');
+
+let contentData = null;
+let isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+// PWA download button logic
+function applyPWAMode() {
+  const wrap = document.getElementById('download-btn-wrap');
+  const notice = document.getElementById('pwa-dl-notice');
+  if (isStandalone && wrap) {
+    wrap.classList.add('pwa-hidden');
+    notice?.classList.remove('pwa-hidden');
+  }
+}
+applyPWAMode();
+window.matchMedia('(display-mode: standalone)').addEventListener('change', e => {
+  isStandalone = e.matches;
+  applyPWAMode();
+});
+
+function showState(name) {
+  ['loading','password','link','file','error'].forEach(s => {
+    const el = document.getElementById(`state-${s}`);
+    if (el) el.style.display = s === name ? 'block' : 'none';
+  });
+}
+
+function toast(msg, type = 'info') {
+  const icons = { success: '✅', error: '❌', warning: '⚠️', info: 'ℹ️' };
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = `toast ${type}`;
+  t.innerHTML = `<span class="toast-icon">${icons[type]}</span><span>${msg}</span>`;
+  c.appendChild(t);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+function formatBytes(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b/1024).toFixed(1) + ' KB';
+  return (b/1048576).toFixed(1) + ' MB';
+}
+
+function formatDate(d) {
+  return new Date(d).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function getFileIcon(name) {
+  const ext = name?.split('.').pop().toLowerCase();
+  const icons = { pdf:'📄',doc:'📝',docx:'📝',xls:'📊',xlsx:'📊',mp4:'🎬',mov:'🎬',mp3:'🎵',wav:'🎵',jpg:'🖼️',jpeg:'🖼️',png:'🖼️',zip:'🗜️',rar:'🗜️' };
+  return icons[ext] || '📁';
+}
+
+function makeLinksClickable(text) {
+  const urlRegex = /https?:\/\/[^\s]+/g;
+  return text.replace(urlRegex, url => `<a href="${url}" target="_blank" rel="noopener">${url}</a>`);
+}
+
+async function loadContent() {
+  if (!type || !id) {
+    showState('error');
+    document.getElementById('error-title').textContent = 'Invalid Link';
+    document.getElementById('error-msg').textContent = 'This link is missing required parameters.';
+    return;
+  }
+
+  try {
+    const snap = await getDoc(doc(db, type === 'link' ? 'links' : 'files', id));
+    if (!snap.exists()) {
+      showState('error');
+      return;
+    }
+
+    contentData = snap.data();
+
+    // Check expiry
+    if (contentData.expiresAt && new Date(contentData.expiresAt) < new Date()) {
+      showState('error');
+      document.getElementById('error-icon').textContent = '⏰';
+      document.getElementById('error-title').textContent = 'Link Expired';
+      document.getElementById('error-msg').textContent = 'This content has expired and is no longer available.';
+      return;
+    }
+
+    // Check password
+    if (contentData.hasPassword) {
+      showState('password');
+    } else {
+      await renderContent();
+    }
+  } catch (err) {
+    showState('error');
+    document.getElementById('error-msg').textContent = 'Error loading content: ' + err.message;
+  }
+}
+
+async function renderContent() {
+  if (type === 'link') {
+    // Increment view count
+    try {
+      await updateDoc(doc(db, 'links', id), { views: increment(1) });
+    } catch {}
+
+    document.getElementById('link-views').textContent = (contentData.views || 0) + 1;
+    document.getElementById('link-date').textContent = contentData.createdAt?.toDate ?
+      contentData.createdAt.toDate().toLocaleDateString('en-IN') : 'Unknown';
+
+    if (contentData.expiresAt) {
+      document.getElementById('link-expiry').textContent = formatDate(contentData.expiresAt);
+    } else {
+      document.getElementById('link-expiry-wrap').style.display = 'none';
+    }
+
+    document.getElementById('link-content-display').innerHTML = makeLinksClickable(contentData.content || '');
+    showState('link');
+
+  } else if (type === 'file') {
+    // Increment download count
+    try {
+      await updateDoc(doc(db, 'files', id), { downloads: increment(1) });
+    } catch {}
+
+    const icon = getFileIcon(contentData.fileName);
+    document.getElementById('file-view-icon').textContent = icon;
+    document.getElementById('file-icon-big').textContent = icon;
+    document.getElementById('file-name-display').textContent = contentData.fileName;
+    document.getElementById('file-size-display').textContent = formatBytes(contentData.fileSize);
+    document.getElementById('file-dl-count').textContent = (contentData.downloads || 0) + 1;
+    document.getElementById('file-expiry').textContent = contentData.expiresAt ? formatDate(contentData.expiresAt) : 'Never';
+
+    const dlLink = document.getElementById('download-link');
+    dlLink.href = contentData.fileURL;
+    dlLink.setAttribute('download', contentData.fileName);
+
+    showState('file');
+    applyPWAMode();
+  }
+}
+
+window.unlockContent = async function() {
+  const entered = document.getElementById('pass-input').value;
+  const btn = document.getElementById('unlock-btn');
+  const errEl = document.getElementById('pass-error');
+
+  if (!entered) { toast('Please enter a password', 'warning'); return; }
+
+  btn.disabled = true; btn.textContent = '🔓 Checking...';
+  errEl.style.display = 'none';
+
+  // Simple password check (plaintext in Firestore)
+  if (entered === contentData.password) {
+    await renderContent();
+  } else {
+    errEl.style.display = 'block';
+    btn.disabled = false; btn.textContent = '🔓 Unlock';
+    toast('Incorrect password', 'error');
+  }
+};
+
+window.togglePassView = function() {
+  const input = document.getElementById('pass-input');
+  const btn = input.nextElementSibling;
+  if (input.type === 'password') { input.type = 'text'; btn.textContent = '🔒'; }
+  else { input.type = 'password'; btn.textContent = '👁️'; }
+};
+
+window.copyContent = async function() {
+  try {
+    await navigator.clipboard.writeText(contentData.content);
+    toast('Content copied!', 'success');
+  } catch { toast('Could not copy', 'error'); }
+};
+
+window.copyFileLink = async function() {
+  try {
+    await navigator.clipboard.writeText(window.location.href);
+    toast('Link copied!', 'success');
+  } catch { toast('Could not copy', 'error'); }
+};
+
+window.waFileLink = function() {
+  const msg = encodeURIComponent(`📁 Download this file: ${window.location.href}`);
+  window.open(`https://wa.me/?text=${msg}`, '_blank');
+};
+
+// Enter key on password
+document.getElementById('pass-input')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter') window.unlockContent();
+});
+
+loadContent();
+</script>
+</body>
+</html>
